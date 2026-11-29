@@ -1,0 +1,12 @@
+# Normalise line endings in the repository.
+* text=auto
+
+# Files that run on Linux (containers, hosting platforms, CI) must always use LF,
+# even when checked out on Windows: a stray CR breaks shell commands.
+Dockerfile        text eol=lf
+.dockerignore     text eol=lf
+Procfile          text eol=lf
+*.sh              text eol=lf
+*.yml             text eol=lf
+*.yaml            text eol=lf
+.env.example      text eol=lf
