@@ -15,7 +15,7 @@ python -m venv mxp
 source mxp/bin/activate          # Windows: mxp\Scripts\activate
 pip install -r requirements-dev.txt   # app + test tools (requirements.txt = app only)
 cp .env.example .env             # optional: local settings (never committed)
-python app.py                    # http://localhost:5000 (SQLite in instance/menu.db)
+python app.py                    # http://localhost:5000 (creates/updates the SQLite database first)
 
 # Create an owner login (new restaurant, or attach to an existing one)
 flask --app app create-owner owner@example.com a-long-password --restaurant-name "My Café"
@@ -48,7 +48,28 @@ variables on the host. An empty value (`NAME=`) counts as "not set".
 | `IMAGE_FETCH_ALLOW_PRIVATE=1` | Development only: lets "import from link" reach private/local addresses. Never in production. |
 | `VITE_API_URL` | Frontend build only: backend URL when it is not served from the same origin. |
 
-New columns are added to existing databases automatically on startup (`models/schema.py`).
+## Database and migrations
+
+SQLite for development, PostgreSQL in production (`DATABASE_URL=postgresql://user:pass@host/db`).
+The schema is managed by **Alembic migrations** (`migrations/versions/`). The app never
+creates or alters tables by itself.
+
+```bash
+flask --app app db upgrade        # create / update the tables (safe to repeat)
+flask --app app db migrate -m "describe the change"   # after changing a model
+```
+
+- `python app.py` runs the upgrade for you in development. With `flask run`, gunicorn or a
+  script, run `flask --app app db upgrade` yourself first. The Docker image and the Procfile
+  `release` step do it on every start/deploy.
+- After `db migrate`, **read the generated file** before committing: autogenerate does not
+  detect renames or data moves. A test fails when the models and the migrations disagree.
+- Several servers starting at once on PostgreSQL are safe (a database lock serialises the
+  upgrade). Set `RUN_MIGRATIONS=0` in the container to skip it.
+- A database created before migrations existed is adopted by the first upgrade: nothing is
+  deleted or rewritten, missing columns are added.
+- Run the tests on PostgreSQL: `TEST_DATABASE_URL=postgresql://user:pass@localhost/emptydb pytest tests`
+  (CI does this on every pull request).
 
 ## Docker
 
@@ -65,12 +86,12 @@ docker exec -it <container> flask --app app create-owner owner@example.com a-lon
 - Refuses to start without `SECRET_KEY` (`APP_ENV=production`).
 - `/data` holds the photos and, if no `DATABASE_URL` is given, a SQLite file. Mount a volume
   there, or point `DATABASE_URL` at PostgreSQL and use object storage for photos.
-- Built-in health check on `/`.
+- Built-in health check on `/`. On start the entrypoint runs `flask db upgrade`, then gunicorn.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and push to `develop` / `main`:
-backend tests, frontend type-check + build + `npm audit`, and a Docker build that checks the
+backend tests (SQLite, and the whole suite again on PostgreSQL 16), frontend type-check + build + `npm audit`, and a Docker build that checks the
 image refuses to start without a secret, answers requests and does not run as root.
 Dependabot (`.github/dependabot.yml`) opens weekly pull requests for outdated dependencies.
 

@@ -2,7 +2,9 @@ import os
 import sys
 
 # Must be set before `app` is imported (it builds a module-level app).
-os.environ["DATABASE_URL"] = "sqlite://"
+# SQLite in memory by default; set TEST_DATABASE_URL to run the whole suite on PostgreSQL
+# (CI does; locally any empty PostgreSQL database works).
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or "sqlite://"
 os.environ["SECRET_KEY"] = "test-secret"
 # Tests assume the safe defaults, whatever a developer has in their own .env file.
 # (Set to empty, not removed: an existing variable is never overridden by .env, and

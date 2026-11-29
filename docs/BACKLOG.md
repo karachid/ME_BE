@@ -1,6 +1,6 @@
 # MenuXpert backlog
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 Goal of the first release ("MVP"): a café owner can set up their menu in an afternoon and
 trust it for a week without calling us. Customers scan a QR code and always see the live
@@ -34,8 +34,8 @@ upload / safe link import / migration command (branch `feature/product-images`).
 
 | ID | Item (branch) | Done when | Size | Status |
 |---|---|---|---|---|
-| P0-1 | Merge the photos work (`feature/product-images`) | Pull request merged into `develop`. | S | Todo |
-| P0-2 | Hardening (`feature/phase0-prod-ready`): fix the react-router vulnerability, `psycopg2-binary`, dev requirements file (pytest), `.env.example`, Dockerfile that respects `PORT`, CI workflow, `CLAUDE.md` for this project | CI is green on a pull request. `docker build` and run works. A fresh clone runs from the README. `npm audit` shows no issues in production dependencies. | M | Todo |
+| P0-1 | Merge the photos work (`feature/product-images`) | Pull request merged into `develop`. | S | Done |
+| P0-2 | Hardening (`feature/phase0-prod-ready`): fix the react-router vulnerability, `psycopg2-binary`, dev requirements file (pytest), `.env.example`, Dockerfile that respects `PORT`, CI workflow, `CLAUDE.md` for this project | CI is green on a pull request. `docker build` and run works. A fresh clone runs from the README. `npm audit` shows no issues in production dependencies. | M | Done |
 
 ## Milestone 1 - ready for a first pilot (about 4 weeks)
 
@@ -46,7 +46,7 @@ anything is printed.
 
 | ID | Item (branch) | Done when | Size | Needs | Status |
 |---|---|---|---|---|---|
-| M1-1 | PostgreSQL and migrations (`feature/postgres-alembic`): replace the home-made schema upgrade with Alembic | A new database builds from migrations alone. Tests pass on PostgreSQL and SQLite. | M | P0-2 | Todo |
+| M1-1 | PostgreSQL and migrations (`feature/postgres-alembic`): replace the home-made schema upgrade with Alembic | A new database builds from migrations alone. Tests pass on PostgreSQL and SQLite. | M | P0-2 | In review |
 | M1-2 | Cloud photo storage (`feature/r2-storage`): S3-compatible backend (Cloudflare R2) behind the existing storage interface | Photos survive a redeploy. Tests use a fake S3. `MEDIA_BASE_URL` can point at a CDN. | M | P0-2 | Todo |
 | M1-3 | Staging deployment (`feature/deploy-staging`): host, domain, HTTPS, health check including the database, nightly backup, error tracking, uptime alert | Staging URL is live. A backup restore has been tried. The menu opens on a real phone. | M | M1-1, M1-2 | Todo |
 

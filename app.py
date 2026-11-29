@@ -3,6 +3,7 @@ import time
 
 from flask import Flask, request
 from flask_cors import CORS
+from flask_migrate import Migrate, upgrade
 from models.db import db
 from routes.auth_routes import auth_routes
 from routes.menu_routes import menu_routes
@@ -14,7 +15,6 @@ from routes.admin_categories import admin_categories
 from routes.admin_dashboard import admin_dashboard
 from routes.media_routes import media_routes
 from models import Restaurant, Category, Subcategory, Item, Owner
-from models.schema import ensure_schema
 from utils.cli import create_owner, rehost_images
 from utils.storage import LocalStorage
 from utils.logger import setup_logger
@@ -66,6 +66,15 @@ def create_app(overrides=None):
             raise RuntimeError("SECRET_KEY environment variable is required")
 
     db.init_app(app)
+    # Schema changes go through Alembic migrations (`flask db upgrade`), never implicitly
+    # at start-up: that is how a production database stays in step with the code.
+    Migrate(
+        app,
+        db,
+        directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations"),
+        compare_type=True,
+        render_as_batch=True,  # SQLite cannot ALTER most things in place
+    )
     app.cli.add_command(create_owner)
     app.cli.add_command(rehost_images)
     app.extensions["storage"] = LocalStorage(app.config["UPLOAD_DIR"])
@@ -80,14 +89,14 @@ def create_app(overrides=None):
     app.register_blueprint(admin_dashboard, url_prefix="/admin")
     app.register_blueprint(media_routes, url_prefix="/media")
 
-    with app.app_context():
-        db.create_all()  # creates missing tables (e.g. owners)
-        ensure_schema()  # adds columns introduced after the DB was created
-
     return app
 
 
 app = create_app()
 
 if __name__ == "__main__":
+    # Development convenience: bring the local database up to date, then serve.
+    # Production runs `flask db upgrade` as its own step instead (see the Dockerfile).
+    with app.app_context():
+        upgrade()
     app.run(host="0.0.0.0", port=5000, debug=False)
