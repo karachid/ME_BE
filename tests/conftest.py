@@ -34,9 +34,14 @@ def _make_restaurant(name, email):
 
 
 @pytest.fixture()
-def app():
+def app(tmp_path):
     view_buffer.reset()
-    app = create_app({"VIEW_FLUSH_SECONDS": 0})  # 0 = write visits immediately
+    app = create_app(
+        {
+            "VIEW_FLUSH_SECONDS": 0,  # 0 = write visits immediately
+            "UPLOAD_DIR": str(tmp_path / "uploads"),  # throw-away photo folder
+        }
+    )
     with app.app_context():
         db.drop_all()
         db.create_all()

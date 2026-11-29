@@ -9,6 +9,8 @@ from models.item import DISCOUNT_TYPES, Item
 from models.subcategory import Subcategory
 from utils.admin_logger import log_admin_action
 from utils.auth import require_owner
+from utils.images import MAX_BYTES, ImageError
+from utils.item_images import delete_image_files, import_image_from_url, save_new_image
 
 admin_items = Blueprint("admin_items", __name__)
 
@@ -97,6 +99,7 @@ def add_item():
     if _owned_subcategory(data.get("subcategory_id")) is None:
         return jsonify({"error": "Unknown subcategory"}), 400
 
+    new_key = None
     try:
         price = _validate_price(data.get("price"))
         item = Item(
@@ -104,16 +107,27 @@ def add_item():
             description=data.get("description", ""),
             price=price,
             is_available=bool(data.get("is_available", True)),
-            image_url=data.get("image_url") or None,
             subcategory_id=data["subcategory_id"],
         )
         if "discount" in data:
             _apply_discount(item, data["discount"])
-    except ValueError as err:
+        link = data.get("image_url")
+        if link:
+            if not isinstance(link, str):
+                raise ValueError("image_url must be a text link")
+            # Last, so nothing is downloaded for a request that was going to fail anyway.
+            new_key = import_image_from_url(g.owner.restaurant_id, link)
+            item.image_key = new_key
+    except ValueError as err:  # also covers FetchError / ImageError (safe messages)
         return jsonify({"error": str(err)}), 400
 
-    db.session.add(item)
-    db.session.commit()
+    try:
+        db.session.add(item)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_image_files(new_key)
+        raise
 
     log_admin_action(
         action_type="create",
@@ -173,6 +187,8 @@ def update_item(item_id):
         return jsonify({"error": "Invalid or missing JSON body"}), 400
 
     changes = {}
+    new_key = None  # files saved during this request (removed again if the request fails)
+    old_key = None  # files to delete once the new state is committed
 
     try:
         if "name" in data:
@@ -198,8 +214,22 @@ def update_item(item_id):
             item.is_available = bool(data["is_available"])
 
         if "image_url" in data:
-            item.image_url = data["image_url"] or None
-            changes["image_url"] = item.image_url
+            link = data["image_url"]
+            if link is None or link == "":
+                if item.has_image:
+                    old_key = item.image_key
+                    item.image_key = None
+                    item.image_url = None
+                    changes["image"] = "removed"
+            elif not isinstance(link, str):
+                raise ValueError("image_url must be a text link")
+            elif link not in (item.image_src(800), item.image_src(400), item.image_url):
+                # A new link: keep our own copy, never the external address.
+                new_key = import_image_from_url(g.owner.restaurant_id, link)
+                old_key = item.image_key
+                item.image_key = new_key
+                item.image_url = None
+                changes["image"] = "imported"
 
         if "sort_order" in data:
             item.sort_order = int(data["sort_order"])
@@ -223,9 +253,11 @@ def update_item(item_id):
                 )
     except (ValueError, TypeError) as err:
         db.session.rollback()
+        delete_image_files(new_key)
         return jsonify({"error": str(err)}), 400
 
     db.session.commit()
+    delete_image_files(old_key)
 
     log_admin_action(
         action_type="update",
@@ -246,8 +278,10 @@ def delete_item(item_id):
     if not item:
         return jsonify({"error": "Item not found"}), 404
     deleted_name = item.name
+    image_key = item.image_key
     db.session.delete(item)
     db.session.commit()
+    delete_image_files(image_key)
 
     log_admin_action(
         action_type="delete",
@@ -258,6 +292,69 @@ def delete_item(item_id):
     )
 
     return jsonify({"message": "Item deleted"})
+
+
+# UPLOAD A PHOTO (multipart form, field name "file")
+@admin_items.post("/<int:item_id>/image")
+@require_owner
+def upload_image(item_id):
+    item = _owned_item(item_id)
+    if not item:
+        return jsonify({"error": "Item not found"}), 404
+
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify({"error": "No photo was sent"}), 400
+
+    data = upload.read(MAX_BYTES + 1)
+    try:
+        new_key = save_new_image(g.owner.restaurant_id, data)
+    except ImageError as err:
+        return jsonify({"error": str(err)}), 400
+
+    old_key = item.image_key
+    item.image_key = new_key
+    item.image_url = None
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_image_files(new_key)
+        raise
+    delete_image_files(old_key)
+
+    log_admin_action(
+        action_type="update",
+        object_type="item",
+        object_id=item.id,
+        object_name=item.name,
+        details={"image": "uploaded"},
+    )
+    return jsonify({"item": item.to_dict()})
+
+
+# REMOVE THE PHOTO
+@admin_items.delete("/<int:item_id>/image")
+@require_owner
+def remove_image(item_id):
+    item = _owned_item(item_id)
+    if not item:
+        return jsonify({"error": "Item not found"}), 404
+
+    old_key = item.image_key
+    item.image_key = None
+    item.image_url = None
+    db.session.commit()
+    delete_image_files(old_key)
+
+    log_admin_action(
+        action_type="update",
+        object_type="item",
+        object_id=item.id,
+        object_name=item.name,
+        details={"image": "removed"},
+    )
+    return jsonify({"item": item.to_dict()})
 
 
 # BULK ACTIONS: change many items at once (all-or-nothing)

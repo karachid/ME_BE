@@ -52,7 +52,7 @@ def stats():
                 count += 1
         return count
 
-    with_image = sum(1 for i in items if i.image_url)
+    with_image = sum(1 for i in items if i.has_image)
     with_description = sum(1 for i in items if (i.description or "").strip())
     quality = round(100 * (with_image + with_description) / (2 * total)) if total else 0
     prices = [i.price for i in items if i.price is not None]
@@ -106,6 +106,8 @@ def stats():
             "health": {
                 "quality_score": quality,
                 "missing_image": total - with_image,
+                # photos that still point at someone else's website and may vanish
+                "external_images": sum(1 for i in items if i.image_url and not i.image_key),
                 "missing_description": total - with_description,
                 "sold_out": sum(1 for i in items if not i.is_available),
                 "expired_promos": discounted("expired"),
