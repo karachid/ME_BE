@@ -1,5 +1,7 @@
-from flask import Flask, request
+import os
 import time
+
+from flask import Flask, request
 from flask_cors import CORS
 from models.db import db
 from routes.auth_routes import auth_routes
@@ -10,9 +12,11 @@ from routes.filldb_routes import filldb_routes
 from routes.admin_items import admin_items
 from routes.admin_categories import admin_categories
 from routes.admin_dashboard import admin_dashboard
+from routes.media_routes import media_routes
 from models import Restaurant, Category, Subcategory, Item, Owner
 from models.schema import ensure_schema
-from utils.cli import create_owner
+from utils.cli import create_owner, rehost_images
+from utils.storage import LocalStorage
 from utils.logger import setup_logger
 import config
 
@@ -42,6 +46,10 @@ def create_app(overrides=None):
     app.config["ALLOW_FILLDB"] = config.ALLOW_FILLDB
     app.config["SECRET_KEY"] = config.SECRET_KEY
     app.config["VIEW_FLUSH_SECONDS"] = config.VIEW_FLUSH_SECONDS
+    app.config["MEDIA_BASE_URL"] = config.MEDIA_BASE_URL
+    app.config["IMAGE_FETCH_ALLOW_PRIVATE"] = config.IMAGE_FETCH_ALLOW_PRIVATE
+    app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
+    app.config["UPLOAD_DIR"] = config.UPLOAD_DIR or os.path.join(app.instance_path, "uploads")
     app.config.update(overrides or {})
 
     if not app.config["SECRET_KEY"]:
@@ -55,6 +63,8 @@ def create_app(overrides=None):
 
     db.init_app(app)
     app.cli.add_command(create_owner)
+    app.cli.add_command(rehost_images)
+    app.extensions["storage"] = LocalStorage(app.config["UPLOAD_DIR"])
 
     app.register_blueprint(health_routes, url_prefix="/")
     app.register_blueprint(filldb_routes, url_prefix="/db")
@@ -64,6 +74,7 @@ def create_app(overrides=None):
     app.register_blueprint(admin_items, url_prefix="/admin/items")
     app.register_blueprint(admin_categories, url_prefix="/admin/categories")
     app.register_blueprint(admin_dashboard, url_prefix="/admin")
+    app.register_blueprint(media_routes, url_prefix="/media")
 
     with app.app_context():
         db.create_all()  # creates missing tables (e.g. owners)

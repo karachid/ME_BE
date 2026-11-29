@@ -1,4 +1,7 @@
-// Soft, deterministic color tile with the item's initial, used when there is no photo.
+import { useEffect, useState } from "react";
+
+// Soft, deterministic color tile with the item's initial, used when there is no photo
+// OR when the photo fails to load (broken link, offline): never a broken-image icon.
 const TONES = [
   "bg-brand-100 text-brand-800",
   "bg-saffron-100 text-saffron-700",
@@ -23,8 +26,11 @@ export default function Avatar({
   src?: string | null;
   size?: number;
 }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]); // a new photo gets a fresh chance
+
   const style = { width: size, height: size };
-  if (src) {
+  if (src && !failed) {
     return (
       <img
         src={src}
@@ -32,6 +38,7 @@ export default function Avatar({
         loading="lazy"
         decoding="async"
         style={style}
+        onError={() => setFailed(true)}
         className="shrink-0 rounded-xl object-cover"
       />
     );

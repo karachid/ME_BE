@@ -38,6 +38,10 @@ Customer menu: `http://localhost:5173/m/<restaurant_id>` (the QR page in the das
 | `VITE_API_URL` | Frontend build only: backend URL when it is not served from the same origin. |
 
 | `VIEW_FLUSH_SECONDS` | Menu visits are buffered and written in one batch at most this many seconds later (default 10). `0` writes immediately. |
+| `UPLOAD_DIR` | Where uploaded photos are stored (default `instance/uploads`). **Must be persistent storage** in production. |
+| `MEDIA_BASE_URL` | Public base of photo URLs: `/media` (served by this app) or a CDN such as `https://cdn.example.com`. |
+| `MAX_UPLOAD_MB` | Largest accepted upload (default 10). |
+| `IMAGE_FETCH_ALLOW_PRIVATE=1` | Development only: lets "import from link" reach private/local addresses. Never in production. |
 
 New columns are added to existing databases automatically on startup (`models/schema.py`).
 
@@ -61,15 +65,33 @@ pytest tests
 cd frontend && npm run build     # type-check + production build
 ```
 
+## Product photos
+
+Photos are **hosted by the app**, never hotlinked, so a photo cannot disappear when some
+other website changes. Owners can upload from the phone gallery/camera, or paste a link:
+the server downloads the picture once and keeps its own copy.
+
+- Uploads are verified by actually decoding them, size/pixel capped, rotated upright,
+  stripped of all metadata (GPS, camera) and stored as WebP at 400 px and 800 px.
+- Link import refuses internal addresses (SSRF protection), re-checks every redirect and
+  limits size and time.
+- Files get random names and are never overwritten, so they are cached for a year.
+- To move photos that still point to external websites onto our storage:
+  `flask --app app rehost-images --dry-run`, then `flask --app app rehost-images`
+  (safe to repeat; links that fail are left untouched and reported).
+- Storage today is a folder on disk (`utils/storage.py`). On hosts with an ephemeral disk
+  (most free tiers) uploads would be lost on every deploy: use a persistent volume, or add
+  an S3-compatible backend behind the same small interface before deploying there.
+
 ## API
 
 - `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`
 - Owner (Bearer token, always scoped to the owner's own restaurant):
-  - `/admin/items/*` (add, update, delete, `bulk` for many items at once)
+  - `/admin/items/*` (add, update, delete, `bulk` for many items at once, `POST|DELETE /<id>/image` for the photo)
   - `/admin/categories/*` (a category that still holds items cannot be deleted)
   - `GET /admin/stats?days=7|14|30|90` (KPIs, visits per day, menu-quality checks)
   - `GET /admin/activity` (who changed what), `PATCH /admin/restaurant`
-- Public: `GET /api/restaurants/<id>/menu/full`, `POST /api/restaurants/<id>/view` (counts a visit, once per visitor per 30 min)
+- Public: `GET /media/<key>.webp` (photos), `GET /api/restaurants/<id>/menu/full`, `POST /api/restaurants/<id>/view` (counts a visit, once per visitor per 30 min)
 
 ## Admin app screens
 

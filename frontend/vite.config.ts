@@ -4,8 +4,9 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // In dev, forward API calls to the Flask backend so no CORS/config is needed.
-const backend = "http://127.0.0.1:5000";
-const PORT = 5173;
+// Override with BACKEND_URL / PORT when the defaults are taken (e.g. a second instance).
+const backend = process.env.BACKEND_URL ?? "http://127.0.0.1:5000";
+const PORT = Number(process.env.PORT ?? 5173);
 
 /** This PC's address on the local network (what a phone on the same Wi-Fi can reach). */
 function lanUrl(): string | null {
@@ -34,6 +35,7 @@ export default defineConfig({
       "/auth": backend,
       "/admin": backend,
       "/api": backend,
+      "/media": backend,
     },
   },
 });

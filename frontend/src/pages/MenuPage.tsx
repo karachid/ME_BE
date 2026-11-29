@@ -12,8 +12,8 @@ import PageHeader from "../components/PageHeader";
 import { useI18n } from "../i18n";
 import type { Category, Item } from "../types";
 
-type Status = "all" | "available" | "soldout" | "promo" | "noimage" | "nodesc";
-const STATUSES: Status[] = ["all", "available", "soldout", "promo", "noimage", "nodesc"];
+type Status = "all" | "available" | "soldout" | "promo" | "noimage" | "external" | "nodesc";
+const STATUSES: Status[] = ["all", "available", "soldout", "promo", "noimage", "external", "nodesc"];
 
 const matches: Record<Status, (i: Item) => boolean> = {
   all: () => true,
@@ -21,6 +21,7 @@ const matches: Record<Status, (i: Item) => boolean> = {
   soldout: (i) => !i.is_available,
   promo: (i) => !!i.discount?.active,
   noimage: (i) => !i.image_url,
+  external: (i) => !!i.image_url && !i.image_hosted,
   nodesc: (i) => !(i.description ?? "").trim(),
 };
 
@@ -198,6 +199,7 @@ export default function MenuPage() {
     soldout: t("soldOut"),
     promo: t("statPromo"),
     noimage: t("filterNoImage"),
+    external: t("filterExternal"),
     nodesc: t("filterNoDesc"),
   };
 
@@ -403,14 +405,15 @@ export default function MenuPage() {
           categories={categories}
           onClose={() => setForm(null)}
           onCategoryAdded={(c) => setCategories((prev) => [...prev, c])}
-          onSaved={(saved) => {
+          onSaved={(saved, warning) => {
             setItems((prev) =>
               prev.some((i) => i.id === saved.id)
                 ? prev.map((i) => (i.id === saved.id ? saved : i))
                 : [...prev, saved],
             );
             setForm(null);
-            notify(t("saved"));
+            if (warning) notify(warning, true);
+            else notify(t("saved"));
           }}
         />
       )}

@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from flask import current_app
+
 from .db import db
 
 DISCOUNT_TYPES = ("percent", "fixed")
@@ -18,6 +20,9 @@ class Item(db.Model):
     description = db.Column(db.String)
     price = db.Column(db.Float)
     is_available = db.Column(db.Boolean, default=True, nullable=False)
+    # Hosted photo: base storage key; files are <key>-400.webp and <key>-800.webp.
+    image_key = db.Column(db.String)
+    # Legacy: an external link that has not been re-hosted yet (may break any day).
     image_url = db.Column(db.String)
     sort_order = db.Column(db.Integer, default=0)
 
@@ -30,6 +35,17 @@ class Item(db.Model):
     subcategory_id = db.Column(
         db.Integer, db.ForeignKey("subcategories.id"), nullable=False
     )
+
+    def image_src(self, width=800):
+        """The URL to show: our hosted copy if there is one, else the legacy link."""
+        if self.image_key:
+            base = current_app.config.get("MEDIA_BASE_URL", "/media").rstrip("/")
+            return f"{base}/{self.image_key}-{width}.webp"
+        return self.image_url
+
+    @property
+    def has_image(self):
+        return bool(self.image_key or self.image_url)
 
     def discount_is_active(self, now=None):
         if not self.discount_type or not self.discount_value:
@@ -74,7 +90,8 @@ class Item(db.Model):
             "final_price": self.final_price(),
             "discount_active": self.discount_is_active(),
             "is_available": self.is_available,
-            "image_url": self.image_url,
+            "image_url": self.image_src(800),
+            "image_thumb_url": self.image_src(400),
         }
 
     def to_dict(self):
@@ -88,7 +105,10 @@ class Item(db.Model):
             "price": self.price,
             "final_price": self.final_price(),
             "is_available": self.is_available,
-            "image_url": self.image_url,
+            "image_url": self.image_src(800),
+            "image_thumb_url": self.image_src(400),
+            # False = still an external link that could break: re-host it
+            "image_hosted": bool(self.image_key),
             "sort_order": self.sort_order,
             "discount": self.discount_dict(),
             "subcategory_id": sub.id if sub else None,

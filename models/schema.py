@@ -13,6 +13,7 @@ from .db import db
 NEW_COLUMNS = {
     "items": {
         "image_url": "VARCHAR",
+        "image_key": "VARCHAR",
         "sort_order": "INTEGER DEFAULT 0",
         "discount_type": "VARCHAR",
         "discount_value": "FLOAT",

@@ -76,6 +76,7 @@ export default function ActivityList({ items }: { items: Activity[] }) {
       const was = typeof d.old_price === "number" ? `${money(d.old_price)} → ` : "";
       parts.push(`${was}${money(d.new_price)}`);
     }
+    if ("image" in d) parts.push(t(d.image === "removed" ? "detPhotoRemoved" : "detPhoto"));
     if ("new_availability" in d) parts.push(t(d.new_availability ? "detAvailable" : "detSoldOut"));
     if ("is_available" in d) parts.push(t(d.is_available ? "detAvailable" : "detSoldOut"));
     if ("discount" in d) {
