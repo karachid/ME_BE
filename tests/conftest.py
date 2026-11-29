@@ -4,6 +4,19 @@ import sys
 # Must be set before `app` is imported (it builds a module-level app).
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test-secret"
+# Tests assume the safe defaults, whatever a developer has in their own .env file.
+# (Set to empty, not removed: an existing variable is never overridden by .env, and
+# config treats an empty value as "not set".)
+for _name in (
+    "APP_ENV",
+    "ALLOW_FILLDB",
+    "IMAGE_FETCH_ALLOW_PRIVATE",
+    "UPLOAD_DIR",
+    "MEDIA_BASE_URL",
+    "MAX_UPLOAD_MB",
+    "VIEW_FLUSH_SECONDS",
+):
+    os.environ[_name] = ""
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import pytest  # noqa: E402

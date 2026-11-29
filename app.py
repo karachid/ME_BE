@@ -45,6 +45,7 @@ def create_app(overrides=None):
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["ALLOW_FILLDB"] = config.ALLOW_FILLDB
     app.config["SECRET_KEY"] = config.SECRET_KEY
+    app.config["APP_ENV"] = config.APP_ENV
     app.config["VIEW_FLUSH_SECONDS"] = config.VIEW_FLUSH_SECONDS
     app.config["MEDIA_BASE_URL"] = config.MEDIA_BASE_URL
     app.config["IMAGE_FETCH_ALLOW_PRIVATE"] = config.IMAGE_FETCH_ALLOW_PRIVATE
@@ -54,8 +55,11 @@ def create_app(overrides=None):
 
     if not app.config["SECRET_KEY"]:
         # A guessable key would let anyone forge owner logins, so only allow the
-        # development fallback when running against a local SQLite file.
-        if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+        # development fallback on a local SQLite file, and never in production mode.
+        if (
+            app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite")
+            and app.config["APP_ENV"] != "production"
+        ):
             logger.warning("SECRET_KEY not set: using an insecure development key")
             app.config["SECRET_KEY"] = config.DEV_SECRET_KEY
         else:
