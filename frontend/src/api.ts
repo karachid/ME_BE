@@ -39,7 +39,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  if (init.body) headers["Content-Type"] = "application/json";
+  if (init.body && !(init.body instanceof FormData)) headers["Content-Type"] = "application/json";
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -138,6 +138,14 @@ export const api = {
     }),
   deleteCategory: (id: number) =>
     request<{ message: string }>(`/admin/categories/delete/${id}`, { method: "DELETE" }),
+
+  uploadImage: (id: number, photo: Blob) => {
+    const form = new FormData();
+    form.append("file", photo, "photo.jpg");
+    return request<{ item: Item }>(`/admin/items/${id}/image`, { method: "POST", body: form });
+  },
+  removeImage: (id: number) =>
+    request<{ item: Item }>(`/admin/items/${id}/image`, { method: "DELETE" }),
 
   deleteItem: (id: number) =>
     request<{ message: string }>(`/admin/items/delete/${id}`, { method: "DELETE" }),

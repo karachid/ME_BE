@@ -145,7 +145,7 @@ export default function PromotionsPage() {
                     const d = item.discount!;
                     return (
                       <li key={item.id} className="card flex flex-wrap items-center gap-3 p-3.5">
-                        <Avatar name={item.name} src={item.image_url} size={48} />
+                        <Avatar name={item.name} src={item.image_thumb_url ?? item.image_url} size={48} />
                         <div className="min-w-0 flex-1 basis-40">
                           <p className="truncate font-bold">{item.name}</p>
                           <p className="truncate text-sm text-ink-soft">{when(item)}</p>

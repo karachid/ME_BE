@@ -16,6 +16,9 @@ export interface Item {
   final_price: number;
   is_available: boolean;
   image_url: string | null;
+  image_thumb_url: string | null;
+  /** false = still an external link that may disappear */
+  image_hosted: boolean;
   sort_order: number;
   discount: Discount | null;
   subcategory_id: number;
@@ -50,6 +53,7 @@ export interface Stats {
     sold_out: number;
     expired_promos: number;
     empty_categories: number;
+    external_images: number;
   };
   categories: number;
 }
@@ -80,6 +84,7 @@ export interface PublicItem {
   discount_active: boolean;
   is_available: boolean;
   image_url: string | null;
+  image_thumb_url: string | null;
 }
 
 export interface PublicMenu {

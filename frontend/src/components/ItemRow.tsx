@@ -136,8 +136,17 @@ export default function ItemRow({
             className="h-6 w-6 shrink-0 accent-brand-600"
           />
         )}
-        <div className={item.is_available ? "" : "opacity-60 grayscale"}>
-          <Avatar name={item.name} src={item.image_url} size={52} />
+        <div className={`relative ${item.is_available ? "" : "opacity-60 grayscale"}`}>
+          <Avatar name={item.name} src={item.image_thumb_url ?? item.image_url} size={52} />
+          {item.image_url && !item.image_hosted && (
+            <span
+              className="absolute -end-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-saffron-500 text-xs font-extrabold text-white ring-2 ring-white"
+              title={t("externalWarning")}
+              aria-label={t("externalWarning")}
+            >
+              !
+            </span>
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <p className={`truncate text-lg font-bold leading-tight ${item.is_available ? "" : "text-ink-soft"}`}>

@@ -111,6 +111,7 @@ function Health({ stats }: { stats: Stats }) {
 
   const all: { n: number; key: TKey; to: string }[] = [
     { n: h.missing_image, key: "healthNoImage", to: "/menu?status=noimage" },
+    { n: h.external_images, key: "healthExternal", to: "/menu?status=external" },
     { n: h.missing_description, key: "healthNoDesc", to: "/menu?status=nodesc" },
     { n: h.sold_out, key: "healthSoldOut", to: "/menu?status=soldout" },
     { n: h.expired_promos, key: "healthExpired", to: "/promotions" },

@@ -37,15 +37,18 @@ function PriceBlock({ item }: { item: PublicItem }) {
 
 function MenuItemCard({ item }: { item: PublicItem }) {
   const { t } = useI18n();
+  const [broken, setBroken] = useState(false);
+  const photo = item.image_thumb_url ?? item.image_url;
   const out = !item.is_available;
   return (
     <li className={`card rise flex items-center gap-3 p-3.5 ${out ? "bg-stone-50" : ""}`}>
-      {item.image_url && (
+      {photo && !broken && (
         <img
-          src={item.image_url}
+          src={photo}
           alt=""
           loading="lazy"
           decoding="async"
+          onError={() => setBroken(true)}
           className={`h-20 w-20 shrink-0 rounded-xl object-cover ${out ? "grayscale" : ""}`}
         />
       )}
