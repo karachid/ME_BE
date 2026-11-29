@@ -19,7 +19,7 @@ Principles:
 ## Stack and layout
 
 - Backend: Flask 3, Flask-SQLAlchemy, PyJWT, Pillow, gunicorn. SQLite for development,
-  PostgreSQL in production. Python 3.12.
+  PostgreSQL in production, schema via Alembic migrations. Python 3.12.
 - Frontend: React 18 + TypeScript + Tailwind 4 + Vite, in `frontend/`.
 - `app.py` (factory `create_app`), `config.py` (all settings come from environment variables),
   `models/`, `routes/` (blueprints), `utils/` (auth, images, fetch, storage, view buffer, CLI),
@@ -30,7 +30,8 @@ Principles:
 ```powershell
 pip install -r requirements-dev.txt     # backend + test tools
 pytest tests -q                         # backend tests (must stay green)
-python app.py                           # API on :5000 (SQLite, dev secret key)
+python app.py                           # API on :5000 (upgrades the SQLite db, dev secret key)
+flask --app app db upgrade              # apply migrations (needed with flask run / gunicorn)
 cd frontend; npm install
 npm run dev                             # app on :5173, proxies the API
 npm run build                           # type-check + production build (must stay green)
@@ -51,8 +52,13 @@ flask --app app create-owner EMAIL PASSWORD --restaurant-id 1
 
 **Code**
 - Keep routes thin and modules small. Validate input and return clear 400 errors, never 500.
-- Database changes today go through `models/schema.py` (additive columns only). Real migrations
-  (Alembic) are backlog item M1-1; until then do not rename or drop columns.
+- **Every model change needs an Alembic migration.** Run `flask --app app db migrate -m "..."`,
+  then read and fix the generated file in `migrations/versions/` (autogenerate misses renames
+  and data moves), then `flask --app app db upgrade`. Generate against a fresh database, not
+  your dev one. `tests/test_migrations.py` fails if models and migrations disagree. Never edit a
+  migration that has been merged: add a new one. The app never creates tables itself.
+- Code must work on **SQLite and PostgreSQL**. Avoid SQLite-only or PostgreSQL-only SQL; run the
+  suite on both when touching queries (`TEST_DATABASE_URL`, see README).
 - Customer-facing pages must stay light: no new heavy dependencies on the public route, no
   third-party requests (fonts are self-hosted).
 - Per-process state (rate limit, visit buffer) is known and documented; do not add more of it.
