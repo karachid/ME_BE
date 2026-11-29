@@ -18,9 +18,12 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY app.py config.py ./
+COPY migrations ./migrations
 COPY models ./models
 COPY routes ./routes
 COPY utils ./utils
+COPY docker-entrypoint.sh ./
+RUN chmod +x docker-entrypoint.sh
 
 # Run as a normal user, never root. /data holds everything worth keeping:
 # photos (UPLOAD_DIR) and, only if no PostgreSQL DATABASE_URL is given, the SQLite file.
@@ -39,14 +42,13 @@ ENV APP_ENV=production \
 VOLUME ["/data"]
 EXPOSE 8000
 
-# Healthy when the API answers (does not need curl in the image).
+# Healthy when the API answers (does not need curl in the image). The start period covers
+# the database upgrade that the entrypoint runs first.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/' % os.environ.get('PORT','8000'), timeout=3)"
 
-# 2 workers x 4 threads suits a small instance. The hosting platform sets $PORT.
+# The entrypoint first brings the database schema up to date (`flask db upgrade`, safe on
+# every start and when several containers start together on PostgreSQL), then runs
+# gunicorn: 2 workers x 4 threads, on $PORT. Set RUN_MIGRATIONS=0 to skip the upgrade.
 # Rate limits and visit buffers live per worker today (see backlog M1-11).
-CMD exec gunicorn app:app \
-    --bind 0.0.0.0:${PORT} \
-    --workers 2 --threads 4 \
-    --timeout 30 --graceful-timeout 20 \
-    --access-logfile - --error-logfile -
+ENTRYPOINT ["./docker-entrypoint.sh"]
