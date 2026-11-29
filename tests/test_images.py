@@ -227,6 +227,7 @@ def image_server():
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
+    server.server_close()
 
 
 @pytest.fixture()
@@ -365,6 +366,7 @@ def test_every_redirect_hop_is_checked(image_server, monkeypatch):
             fetch_image_bytes(f"http://127.0.0.1:{server.server_port}/start", allow_private=True)
     finally:
         server.shutdown()
+        server.server_close()
     assert checked == ["127.0.0.1", "internal.test"]  # the second hop was validated too
 
 
@@ -385,6 +387,7 @@ def test_redirect_loops_stop():
             fetch_image_bytes(f"http://127.0.0.1:{server.server_port}/a", allow_private=True)
     finally:
         server.shutdown()
+        server.server_close()
 
 
 # ===================== migration command =====================
