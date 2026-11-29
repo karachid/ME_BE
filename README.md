@@ -13,8 +13,9 @@ the live menu.
 # Backend
 python -m venv mxp
 source mxp/bin/activate          # Windows: mxp\Scripts\activate
-pip install -r requirements.txt
-python app.py                    # http://localhost:5000 (SQLite menu.db)
+pip install -r requirements-dev.txt   # app + test tools (requirements.txt = app only)
+cp .env.example .env             # optional: local settings (never committed)
+python app.py                    # http://localhost:5000 (SQLite in instance/menu.db)
 
 # Create an owner login (new restaurant, or attach to an existing one)
 flask --app app create-owner owner@example.com a-long-password --restaurant-name "My Café"
@@ -24,26 +25,54 @@ flask --app app create-owner owner@example.com a-long-password --restaurant-name
 cd frontend
 npm install
 npm run dev                      # http://localhost:5173 (proxies API calls to :5000)
+# if a port is taken: BACKEND_URL=http://127.0.0.1:5055 PORT=5174 npm run dev
 ```
 
 Customer menu: `http://localhost:5173/m/<restaurant_id>` (the QR page in the dashboard prints it).
 
 ## Configuration (environment variables)
 
+Copy `.env.example` to `.env` for local development; in production set real environment
+variables on the host. An empty value (`NAME=`) counts as "not set".
+
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Database URL. Defaults to local SQLite; use PostgreSQL in production. |
+| `APP_ENV` | `development` (default) or `production`. Production never allows the insecure development key. The Docker image sets it. |
 | `SECRET_KEY` | **Required in production.** Signs login tokens. Use a long random value. |
-| `ALLOW_FILLDB=1` | Enables `POST /db/filldb`, which **wipes the database** and loads sample data. Dev only. |
-| `VITE_API_URL` | Frontend build only: backend URL when it is not served from the same origin. |
-
+| `DATABASE_URL` | Database URL. Defaults to local SQLite; use PostgreSQL in production. |
 | `VIEW_FLUSH_SECONDS` | Menu visits are buffered and written in one batch at most this many seconds later (default 10). `0` writes immediately. |
 | `UPLOAD_DIR` | Where uploaded photos are stored (default `instance/uploads`). **Must be persistent storage** in production. |
 | `MEDIA_BASE_URL` | Public base of photo URLs: `/media` (served by this app) or a CDN such as `https://cdn.example.com`. |
 | `MAX_UPLOAD_MB` | Largest accepted upload (default 10). |
+| `ALLOW_FILLDB=1` | Enables `POST /db/filldb`, which **wipes the database** and loads sample data. Dev only. |
 | `IMAGE_FETCH_ALLOW_PRIVATE=1` | Development only: lets "import from link" reach private/local addresses. Never in production. |
+| `VITE_API_URL` | Frontend build only: backend URL when it is not served from the same origin. |
 
 New columns are added to existing databases automatically on startup (`models/schema.py`).
+
+## Docker
+
+The image runs the API only (the frontend is built and hosted as static files).
+
+```bash
+docker build -t menuxpert-api .
+docker run -p 8000:8000 -e SECRET_KEY=<long-random-value> -v menuxpert-data:/data menuxpert-api
+# create the first owner inside the running container:
+docker exec -it <container> flask --app app create-owner owner@example.com a-long-password --restaurant-name "My Café"
+```
+
+- Runs as a non-root user with gunicorn (2 workers x 4 threads) on `$PORT` (default 8000).
+- Refuses to start without `SECRET_KEY` (`APP_ENV=production`).
+- `/data` holds the photos and, if no `DATABASE_URL` is given, a SQLite file. Mount a volume
+  there, or point `DATABASE_URL` at PostgreSQL and use object storage for photos.
+- Built-in health check on `/`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and push to `develop` / `main`:
+backend tests, frontend type-check + build + `npm audit`, and a Docker build that checks the
+image refuses to start without a secret, answers requests and does not run as root.
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for outdated dependencies.
 
 ## Performance notes
 
